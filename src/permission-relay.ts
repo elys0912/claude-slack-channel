@@ -67,19 +67,23 @@ export class PermissionRelay {
   private readonly expiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** 「このセッション中は全部許可」（.env で有効にしたボットだけ）。無ければボタンも出さない */
   private readonly sessionAllow: SessionAllowAll | undefined;
+  /** 自動許可をスレッドに投稿するか（.env の AUTO_ALLOW_LOG。false ならログにだけ残す。ADR 0015） */
+  private readonly postAutoAllow: boolean;
 
   constructor(
     slack: RelaySlack,
     claude: RelayClaude,
     logger: Logger,
     pending = new PendingPermissions(),
-    sessionAllow?: SessionAllowAll
+    sessionAllow?: SessionAllowAll,
+    postAutoAllow = true
   ) {
     this.slack = slack;
     this.claude = claude;
     this.logger = logger;
     this.pending = pending;
     this.sessionAllow = sessionAllow;
+    this.postAutoAllow = postAutoAllow;
   }
 
   /** 会話中のスレッドを覚えておく。次の permission request はそこに返信される */
@@ -162,10 +166,10 @@ export class PermissionRelay {
     return true;
   }
 
-  /** 自動で許可したことを、最後に話しかけられたスレッドに記録する。まだ話しかけられていなければ何もしない。投げない */
+  /** 自動で許可したことを、最後に話しかけられたスレッドに記録する。まだ話しかけられていない・投稿しない設定なら何もしない。投げない */
   private async recordAutoAllow(req: PermissionRequest): Promise<void> {
     const target = this.lastThreadRef;
-    if (!target) return;
+    if (!target || !this.postAutoAllow) return;
 
     // 全部許可の間は、この記録が何を実行させたかの手がかりになる。実行許可のメッセージと同じく、不可視文字を見えるようにして切る
     const preview = truncatePlain(req.input_preview, AUTO_ALLOW_PREVIEW_MAX).text;

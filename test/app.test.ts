@@ -73,6 +73,7 @@ type HarnessOptions = { access?: ParsedAccess; replyTimeoutMs?: number } & Pick<
   | 'restartFlagFile'
   | 'killParent'
   | 'sessionAllowAll'
+  | 'autoAllowLog'
   | 'managedSettingsFiles'
   | 'sessionTag'
   | 'workDir'
@@ -1522,8 +1523,8 @@ describe('このセッション中は全部許可', () => {
       .find((b) => b.type === 'actions')
       ?.elements?.map((e) => e.action_id) ?? [];
 
-  /** managed: managed settings のファイルの中身（省略時はファイルを置かない） */
-  async function start(sessionAllowAll: boolean, managed?: string): Promise<void> {
+  /** managed: managed settings のファイルの中身（省略時はファイルを置かない）。autoAllowLog: .env の AUTO_ALLOW_LOG（省略時は渡さない） */
+  async function start(sessionAllowAll: boolean, managed?: string, autoAllowLog?: boolean): Promise<void> {
     const dir = harness.dir;
     const settings = path.join(dir, 'settings.json');
     fs.writeFileSync(settings, JSON.stringify({ permissions: { ask: ['Bash(git push:*)'], deny: ['Bash(rm:*)', 'Read(.env)', 'Read(~/.ssh/**)'] } }));
@@ -1534,6 +1535,7 @@ describe('このセッション中は全部許可', () => {
       denyFiles: [settings],
       managedSettingsFiles: () => [managedFile],
       sessionAllowAll,
+      autoAllowLog,
       hookInboxFile: hooks,
       hookPollMs: 20,
     });
@@ -1568,6 +1570,15 @@ describe('このセッション中は全部許可', () => {
     expect(String(h.posts()[0]?.args.text)).toContain('自動許可: Bash');
     expect(h.posts()[0]?.args.thread_ts).toBe('20.0');
     expect(actionIds(h.posts()[0])).toEqual([]);
+  });
+
+  it('AUTO_ALLOW_LOG を off にしたボットは、自動で許可しても、スレッドに記録を投稿しない', async () => {
+    await start(true, undefined, false);
+    await enableByButton();
+
+    await requestBash(h.client, 'npm test', 'fghij');
+    expect(h.verdicts().at(-1)).toEqual({ request_id: 'fghij', behavior: 'allow' });
+    expect(h.posts()).toHaveLength(0);
   });
 
   it('自動許可の記録は、実行許可のメッセージと同じく不可視文字を \\u{XXXX} で見せ、サロゲートペアの途中で切らない', async () => {

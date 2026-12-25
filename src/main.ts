@@ -113,7 +113,7 @@ async function main(dir: string, logger: Logger): Promise<void> {
   const { env, access } = config;
   logger.info(
     `起動 pid=${process.pid} node=${process.version} stateDir=${dir} ` +
-      `allowFrom=${access.allowFrom.length}人 channels=${access.channels?.length ?? 0}件 download=${env.downloadDir ? 'on' : 'off'} allowAll=${env.sessionAllowAll ? 'on' : 'off'} degraded=${degraded}`
+      `allowFrom=${access.allowFrom.length}人 channels=${access.channels?.length ?? 0}件 download=${env.downloadDir ? 'on' : 'off'} allowAll=${env.sessionAllowAll ? 'on' : 'off'} autoAllowLog=${env.autoAllowLog ? 'on' : 'off'} degraded=${degraded}`
   );
 
   if (degraded) {
@@ -231,6 +231,7 @@ function bridgeAppOptions(
       ? { info: (id) => bridge.fileInfo(id), fetch: (file, signal) => bridge.fetchFile(file, signal), dir: env.downloadDir }
       : undefined,
     sessionAllowAll: env.sessionAllowAll === true,
+    autoAllowLog: env.autoAllowLog,
     keepalive: {
       enabled: env.keepalive.enabled && env.keepalive.max > 0,
       afterMs: env.keepalive.afterMin * MS_PER_MINUTE,
