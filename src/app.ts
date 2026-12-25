@@ -525,6 +525,8 @@ export interface BridgeAppOptions {
   killParent?: SessionControlOptions['killParent'];
   /** 実行許可に「このセッション中は全部許可」ボタンを出すか（.env の SESSION_ALLOW_ALL）。除外する ask は denyFiles と managedSettingsFiles から読む */
   sessionAllowAll?: boolean | undefined;
+  /** 全部許可の間の自動許可をスレッドに投稿するか（.env の AUTO_ALLOW_LOG）。省略時は投稿する */
+  autoAllowLog?: boolean | undefined;
   /** managed settings（組織の管理設定）のファイルの一覧を返す。全部許可で除外する ask に加える。省略時は読まない（テスト用） */
   managedSettingsFiles?: (() => string[]) | undefined;
   /** キャッシュのつなぎ止めの設定。省略時はつなぎ止めない（hook の記録が無いと応答の終わりが分からないので、hookInboxFile も要る） */
@@ -711,7 +713,7 @@ export async function startBridgeApp(opts: BridgeAppOptions): Promise<RunningApp
   const loadAskRules = (): string[] =>
     [...(opts.denyFiles ?? []), ...(opts.managedSettingsFiles?.() ?? [])].flatMap((f) => readAsk(f));
   const sessionAllow = opts.sessionAllowAll ? new SessionAllowAll(loadAskRules) : undefined;
-  const relay: PermissionRelay = new PermissionRelay(bridge, server, logger, undefined, sessionAllow);
+  const relay: PermissionRelay = new PermissionRelay(bridge, server, logger, undefined, sessionAllow, opts.autoAllowLog ?? true);
   const startedAt = new Date();
   const turn: TurnState = { turnActive: false, limited: false, sessionId: undefined };
 
