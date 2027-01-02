@@ -79,6 +79,8 @@ export interface EnvSettings {
   downloadDir?: string;
   /** .env の SESSION_ALLOW_ALL が on / true / 1 なら、実行許可に「このセッション中は全部許可」ボタンを出す */
   sessionAllowAll?: boolean;
+  /** 全部許可の間の自動許可をスレッドに投稿するか（.env の AUTO_ALLOW_LOG。既定 on、off ならログにだけ残す。ADR 0015） */
+  autoAllowLog: boolean;
   /** キャッシュのつなぎ止め（.env の KEEPALIVE / KEEPALIVE_AFTER_MIN / KEEPALIVE_MAX / KEEPALIVE_QUIET） */
   keepalive: { enabled: boolean; afterMin: number; max: number; quiet: QuietHours | undefined };
   /** 使用量とコンテキストの見張り（.env の USAGE_WATCH / USAGE_WARN_PCT / CONTEXT_WARN_PCT） */
@@ -160,6 +162,7 @@ export function loadTokens(dir: string, warn?: (message: string) => void): EnvSe
   const tokens: EnvSettings = {
     botToken: requireToken(parsed, 'SLACK_BOT_TOKEN', 'xoxb-'),
     appToken: requireToken(parsed, 'SLACK_APP_TOKEN', 'xapp-'),
+    autoAllowLog: true,
     keepalive: readKeepalive(parsed),
     usageWatch: readUsageWatch(parsed),
   };
@@ -172,6 +175,10 @@ export function loadTokens(dir: string, warn?: (message: string) => void): EnvSe
   const allowAll = parseSwitch(parsed.SESSION_ALLOW_ALL);
   if (allowAll === true) tokens.sessionAllowAll = true;
   if (allowAll === null) warn?.(unknownSwitchMessage('SESSION_ALLOW_ALL', parsed.SESSION_ALLOW_ALL ?? '', false));
+  // 書き間違えたときに記録が知らないうちに消えないよう、知らない値は on に倒す
+  const autoAllowLog = parseSwitch(parsed.AUTO_ALLOW_LOG);
+  if (autoAllowLog === false) tokens.autoAllowLog = false;
+  if (autoAllowLog === null) warn?.(unknownSwitchMessage('AUTO_ALLOW_LOG', parsed.AUTO_ALLOW_LOG ?? '', true));
   return tokens;
 }
 

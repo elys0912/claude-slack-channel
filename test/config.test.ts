@@ -131,6 +131,7 @@ describe('loadTokens', () => {
     expect(tokens).toEqual({
       botToken: 'xoxb-TEST-DUMMY',
       appToken: 'xapp-TEST-DUMMY',
+      autoAllowLog: true,
       keepalive: { enabled: true, afterMin: 55, max: 6, quiet: { start: 60, end: 420 } },
       usageWatch: { enabled: true, usageWarnPct: [80, 95], contextWarnPct: [70, 90] },
     });
@@ -198,6 +199,27 @@ describe('loadTokens', () => {
   it('SESSION_ALLOW_ALL が無ければ「全部許可」は使えない', () => {
     writeEnv(dir);
     expect('sessionAllowAll' in loadTokens(dir)).toBe(false);
+  });
+
+  it.each([
+    ['off', false],
+    ['0', false],
+    ['on', true],
+  ])('AUTO_ALLOW_LOG=%s なら、自動許可をスレッドに投稿するのは %s', (value, expected) => {
+    writeEnv(dir, `AUTO_ALLOW_LOG=${value}\n`);
+    expect(loadTokens(dir).autoAllowLog).toBe(expected);
+  });
+
+  it('AUTO_ALLOW_LOG が無ければ、自動許可をスレッドに投稿する', () => {
+    writeEnv(dir);
+    expect(loadTokens(dir).autoAllowLog).toBe(true);
+  });
+
+  it('AUTO_ALLOW_LOG が on / off 以外なら、起動は止めずに on にして知らせる', () => {
+    writeEnv(dir, 'AUTO_ALLOW_LOG=yes\n');
+    const warnings: string[] = [];
+    expect(loadTokens(dir, (m) => warnings.push(m)).autoAllowLog).toBe(true);
+    expect(warnings).toEqual(['.env の AUTO_ALLOW_LOG の値（3 文字）は on / off のどちらでもないので on にした']);
   });
 
   it('DOWNLOAD_DIR が無ければ downloadDir は無い', () => {
